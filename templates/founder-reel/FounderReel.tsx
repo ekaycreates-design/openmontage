@@ -87,6 +87,8 @@ type StockInsert = {
   zoom?: [number, number]; focus?: [number, number]; lines: Line[]; logoAt?: number; textTop?: number;
   /** "light": bright media (e.g. a rendered scene on a pale background) - no dark overlay, ink-coloured type */
   tone?: "dark" | "light";
+  /** free-positioned labels with their own timing (e.g. one at the top, one at the bottom of a diagram scene) */
+  overlays?: { kicker?: string; text: string; at: number; top: number; size?: number }[];
 };
 type MoleculeInsert = {
   type: "molecule"; start: number; end: number; molecule: "resveratrol"; bg?: string; lines: Line[];
@@ -108,7 +110,7 @@ export interface FounderReelProps {
   leaks: { at: number; dur: number; seed: number }[];
   hook: {
     kicker: string; text: string; italic?: boolean; fontSize: number; in: number; out: number;
-    cx: number; cy: number; strikeAt?: number; lining?: boolean; kickerTop?: number;
+    cx: number; cy: number; strikeAt?: number; lining?: boolean; kickerTop?: number; weight?: number;
   };
   person: { prefix: string; ext: string; frames: number; until: number };
   nameTitle?: { pre?: string; name: string; role: string; in: number; out: number; top?: number };
@@ -183,7 +185,7 @@ const HookWord: React.FC<{ hook: FounderReelProps["hook"]; brand: Brand; t: numb
     >
       <div
         style={{
-          fontFamily: SERIF, fontWeight: 300, fontStyle: hook.italic ? "italic" : "normal", fontSize: hook.fontSize,
+          fontFamily: SERIF, fontWeight: hook.weight ?? 300, fontStyle: hook.italic ? "italic" : "normal", fontSize: hook.fontSize,
           lineHeight: 1, letterSpacing: `${spacing}em`, color: "#FBF8F1",
           textShadow: "0 24px 60px rgba(70,55,45,0.22), 0 2px 0 rgba(120,100,90,0.16)",
           ...(hook.lining ? { fontVariantNumeric: "lining-nums", fontFeatureSettings: '"lnum" 1' } : {}),
@@ -441,6 +443,17 @@ const StockMedia: React.FC<{ ins: StockInsert; brand: Brand; t: number }> = ({ i
           </div>
         )}
       </div>
+      {(ins.overlays ?? []).map((o, i) => {
+        const k = ramp(t, o.at - 0.05, o.at + 0.22);
+        const light = ins.tone === "light";
+        const halo = light ? "0 0 22px rgba(250,247,242,0.95), 0 0 46px rgba(250,247,242,0.7)" : "0 4px 30px rgba(0,0,0,0.45)";
+        return (
+          <div key={`o${i}`} style={{ position: "absolute", top: o.top, left: 60, right: 60, textAlign: "center", opacity: k, transform: `translateY(${(1 - k) * 18}px)` }}>
+            {o.kicker && <div style={{ fontFamily: SANS, fontWeight: 500, fontSize: 28, letterSpacing: "0.34em", paddingLeft: "0.34em", color: light ? brand.taupe : brand.accentSoft, marginBottom: 6, textShadow: halo }}>{o.kicker}</div>}
+            <div style={{ fontFamily: SERIF, fontStyle: "italic", fontWeight: 500, fontSize: o.size ?? 104, lineHeight: 1.0, color: light ? brand.ink : "#FFFFFF", textShadow: halo }}>{o.text}</div>
+          </div>
+        );
+      })}
     </AbsoluteFill>
   );
 };
