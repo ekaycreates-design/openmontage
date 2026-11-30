@@ -85,6 +85,8 @@ type ProductInsert = {
 type StockInsert = {
   type: "stock"; start: number; end: number; media: "video" | "image"; src: string; startFrom?: number;
   zoom?: [number, number]; focus?: [number, number]; lines: Line[]; logoAt?: number; textTop?: number;
+  /** "light": bright media (e.g. a rendered scene on a pale background) - no dark overlay, ink-coloured type */
+  tone?: "dark" | "light";
 };
 type MoleculeInsert = {
   type: "molecule"; start: number; end: number; molecule: "resveratrol"; bg?: string; lines: Line[];
@@ -106,12 +108,14 @@ export interface FounderReelProps {
   leaks: { at: number; dur: number; seed: number }[];
   hook: {
     kicker: string; text: string; italic?: boolean; fontSize: number; in: number; out: number;
-    cx: number; cy: number; strikeAt?: number; lining?: boolean;
+    cx: number; cy: number; strikeAt?: number; lining?: boolean; kickerTop?: number;
   };
   person: { prefix: string; ext: string; frames: number; until: number };
   nameTitle?: { pre?: string; name: string; role: string; in: number; out: number; top?: number };
   captions: Page[];
   captionHide: [number, number][];
+  /** top of the caption block in px; keep the block inside the Stories/Reels safe area (y 260-1520) */
+  captionTop?: number;
   ring?: { start: number; end: number; cx: number; cy: number; rx: number; ry: number; rot: number };
   inserts: Insert[];
   archWipe: { start: number; dur: number };
@@ -261,14 +265,14 @@ const Ring: React.FC<{ r: NonNullable<FounderReelProps["ring"]>; t: number }> = 
 };
 
 // ------------------------------------------------------------- captions ----
-const Captions: React.FC<{ pages: Page[]; hide: [number, number][]; brand: Brand; t: number }> = ({ pages, hide, brand, t }) => {
+const Captions: React.FC<{ pages: Page[]; hide: [number, number][]; brand: Brand; t: number; top?: number }> = ({ pages, hide, brand, t, top = 1440 }) => {
   if (hide.some(([a, b]) => t >= a && t < b)) return null;
   const page = pages.find((p) => t >= p.start && t < p.end);
   if (!page) return null;
   const pin = ramp(t, page.start, page.start + 0.14);
   const pout = 1 - ramp(t, page.end - 0.1, page.end, easeIn);
   return (
-    <div style={{ position: "absolute", left: 70, right: 70, top: 1440, textAlign: "center", opacity: pin * pout, transform: `translateY(${(1 - pin) * 14}px)` }}>
+    <div style={{ position: "absolute", left: 70, right: 70, top, textAlign: "center", opacity: pin * pout, transform: `translateY(${(1 - pin) * 14}px)` }}>
       {page.words.map((w, i) => {
         const k = ramp(t, w.start, w.start + 0.2);
         const style: React.CSSProperties = w.kw
@@ -414,7 +418,7 @@ const StockMedia: React.FC<{ ins: StockInsert; brand: Brand; t: number }> = ({ i
   const logoK = ins.logoAt !== undefined ? ramp(t, ins.logoAt, ins.logoAt + 0.45) : 0;
   const media: React.CSSProperties = { width: W, height: H, objectFit: "cover", objectPosition: `${fx * 100}% ${fy * 100}%` };
   return (
-    <AbsoluteFill style={{ opacity: Math.min(1, enter * 1.6), background: "#120c10" }}>
+    <AbsoluteFill style={{ opacity: Math.min(1, enter * 1.6), background: ins.tone === "light" ? brand.cream : "#120c10" }}>
       <AbsoluteFill style={{ transform: `scale(${z * (1 + 0.06 * (1 - enter))})`, transformOrigin: `${fx * 100}% ${fy * 100}%`, filter: blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : undefined }}>
         {ins.media === "video" ? (
           <Sequence from={Math.round(ins.start * fps)} layout="none">
@@ -424,10 +428,12 @@ const StockMedia: React.FC<{ ins: StockInsert; brand: Brand; t: number }> = ({ i
           <Img src={staticFile(ins.src)} style={media} />
         )}
       </AbsoluteFill>
-      <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(18,10,16,0.10) 0%, rgba(18,10,16,0) 35%, rgba(18,10,16,0.35) 62%, rgba(18,10,16,0.72) 100%)" }} />
+      {ins.tone !== "light" && <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(18,10,16,0.10) 0%, rgba(18,10,16,0) 35%, rgba(18,10,16,0.35) 62%, rgba(18,10,16,0.72) 100%)" }} />}
       <div style={{ position: "absolute", top: ins.textTop ?? 1180, left: 0, right: 0 }}>
         {ins.lines.map((l, i) => (
-          <TypeLine key={i} line={l} t={t} ink="#FFFFFF" accent={brand.accentSoft} sizes={{ kicker: 30, hero: 150, second: 84 }} shadow="0 4px 30px rgba(0,0,0,0.45)" />
+          ins.tone === "light"
+            ? <TypeLine key={i} line={l} t={t} ink={brand.ink} accent={brand.accent} sizes={{ kicker: 30, hero: 150, second: 84 }} />
+            : <TypeLine key={i} line={l} t={t} ink="#FFFFFF" accent={brand.accentSoft} sizes={{ kicker: 30, hero: 150, second: 84 }} shadow="0 4px 30px rgba(0,0,0,0.45)" />
         ))}
         {brand.logoLight && ins.logoAt !== undefined && (
           <div style={{ display: "flex", justifyContent: "center", marginTop: 34, opacity: logoK, transform: `translateY(${(1 - logoK) * 18}px)` }}>
@@ -654,9 +660,9 @@ export const FounderReel: React.FC<FounderReelProps> = (props) => {
         <Daylight />
       </AbsoluteFill>
 
-      <Kicker text={props.hook.kicker} t={t} tin={0.1} tout={props.hook.out + 0.1} top={232} color={brand.taupe} />
+      <Kicker text={props.hook.kicker} t={t} tin={0.1} tout={props.hook.out + 0.1} top={props.hook.kickerTop ?? 232} color={brand.taupe} />
       {props.nameTitle && <NameTitle n={props.nameTitle} brand={brand} t={t} />}
-      <Captions pages={props.captions} hide={props.captionHide} brand={brand} t={t} />
+      <Captions pages={props.captions} hide={props.captionHide} brand={brand} t={t} top={props.captionTop} />
 
       {active.map((ins, i) =>
         ins.type === "product" ? <ProductCard key={i} ins={ins} brand={brand} t={t} />
