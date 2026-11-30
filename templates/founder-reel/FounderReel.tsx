@@ -88,7 +88,7 @@ type StockInsert = {
   /** "light": bright media (e.g. a rendered scene on a pale background) - no dark overlay, ink-coloured type */
   tone?: "dark" | "light";
   /** free-positioned labels with their own timing (e.g. one at the top, one at the bottom of a diagram scene) */
-  overlays?: { kicker?: string; text: string; at: number; top: number; size?: number }[];
+  overlays?: { kicker?: string; text: string; at: number; top: number; size?: number; out?: number }[];
 };
 type MoleculeInsert = {
   type: "molecule"; start: number; end: number; molecule: "resveratrol"; bg?: string; lines: Line[];
@@ -118,6 +118,8 @@ export interface FounderReelProps {
   captionHide: [number, number][];
   /** top of the caption block in px; keep the block inside the Stories/Reels safe area (y 260-1520) */
   captionTop?: number;
+  /** per-time caption position (e.g. per shot, measured so text never covers the face or jewellery) */
+  captionTops?: { start: number; end: number; top: number }[];
   ring?: { start: number; end: number; cx: number; cy: number; rx: number; ry: number; rot: number };
   inserts: Insert[];
   archWipe: { start: number; dur: number };
@@ -267,10 +269,11 @@ const Ring: React.FC<{ r: NonNullable<FounderReelProps["ring"]>; t: number }> = 
 };
 
 // ------------------------------------------------------------- captions ----
-const Captions: React.FC<{ pages: Page[]; hide: [number, number][]; brand: Brand; t: number; top?: number }> = ({ pages, hide, brand, t, top = 1440 }) => {
+const Captions: React.FC<{ pages: Page[]; hide: [number, number][]; brand: Brand; t: number; top?: number; tops?: { start: number; end: number; top: number }[] }> = ({ pages, hide, brand, t, top: top0 = 1440, tops }) => {
   if (hide.some(([a, b]) => t >= a && t < b)) return null;
   const page = pages.find((p) => t >= p.start && t < p.end);
   if (!page) return null;
+  const top = tops?.find((r) => page.start >= r.start && page.start < r.end)?.top ?? top0;
   const pin = ramp(t, page.start, page.start + 0.14);
   const pout = 1 - ramp(t, page.end - 0.1, page.end, easeIn);
   return (
@@ -281,7 +284,7 @@ const Captions: React.FC<{ pages: Page[]; hide: [number, number][]; brand: Brand
           ? { fontFamily: SERIF, fontStyle: "italic", fontWeight: 600, fontSize: 82, color: brand.accentSoft, letterSpacing: "0.005em", fontVariantNumeric: "lining-nums" }
           : { fontFamily: SANS, fontWeight: 500, fontSize: 58, color: "#FFFFFF", letterSpacing: "0.01em" };
         return (
-          <span key={i} style={{ ...style, display: "inline-block", margin: "0 0.17em", lineHeight: 1.18, opacity: 0.35 + 0.65 * k, transform: `translateY(${(1 - k) * 10}px)`, textShadow: "0 2px 18px rgba(0,0,0,0.45), 0 1px 3px rgba(0,0,0,0.35)" }}>
+          <span key={i} style={{ ...style, display: "inline-block", margin: "0 0.17em", lineHeight: 1.18, opacity: 0.6 + 0.4 * k, transform: `translateY(${(1 - k) * 10}px)`, textShadow: "0 2px 22px rgba(25,16,14,0.55), 0 1px 3px rgba(0,0,0,0.4)" }}>
             {w.text}
           </span>
         );
@@ -444,12 +447,12 @@ const StockMedia: React.FC<{ ins: StockInsert; brand: Brand; t: number }> = ({ i
         )}
       </div>
       {(ins.overlays ?? []).map((o, i) => {
-        const k = ramp(t, o.at - 0.05, o.at + 0.22);
+        const k = ramp(t, o.at - 0.05, o.at + 0.22) * (o.out !== undefined ? 1 - ramp(t, o.out - 0.25, o.out, easeIn) : 1);
         const light = ins.tone === "light";
         const halo = light ? "0 0 22px rgba(250,247,242,0.95), 0 0 46px rgba(250,247,242,0.7)" : "0 4px 30px rgba(0,0,0,0.45)";
         return (
           <div key={`o${i}`} style={{ position: "absolute", top: o.top, left: 60, right: 60, textAlign: "center", opacity: k, transform: `translateY(${(1 - k) * 18}px)` }}>
-            {o.kicker && <div style={{ fontFamily: SANS, fontWeight: 500, fontSize: 28, letterSpacing: "0.34em", paddingLeft: "0.34em", color: light ? brand.taupe : brand.accentSoft, marginBottom: 6, textShadow: halo }}>{o.kicker}</div>}
+            {o.kicker && <div style={{ fontFamily: SANS, fontWeight: 500, fontSize: 28, letterSpacing: "0.34em", paddingLeft: "0.34em", color: light ? brand.accent : brand.accentSoft, marginBottom: 6, textShadow: halo }}>{o.kicker}</div>}
             <div style={{ fontFamily: SERIF, fontStyle: "italic", fontWeight: 500, fontSize: o.size ?? 104, lineHeight: 1.0, color: light ? brand.ink : "#FFFFFF", textShadow: halo }}>{o.text}</div>
           </div>
         );
@@ -675,7 +678,7 @@ export const FounderReel: React.FC<FounderReelProps> = (props) => {
 
       <Kicker text={props.hook.kicker} t={t} tin={0.1} tout={props.hook.out + 0.1} top={props.hook.kickerTop ?? 232} color={brand.taupe} />
       {props.nameTitle && <NameTitle n={props.nameTitle} brand={brand} t={t} />}
-      <Captions pages={props.captions} hide={props.captionHide} brand={brand} t={t} top={props.captionTop} />
+      <Captions pages={props.captions} hide={props.captionHide} brand={brand} t={t} top={props.captionTop} tops={props.captionTops} />
 
       {active.map((ins, i) =>
         ins.type === "product" ? <ProductCard key={i} ins={ins} brand={brand} t={t} />
