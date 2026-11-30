@@ -71,9 +71,16 @@ end card) and mux / encode with `video_compose`.
   "nameTitle": { "name": "Name", "role": "FOUNDER OF BRAND", "in": 1.05, "out": 2.4 },
   "captions": [{ "start": 0, "end": 1.0, "words": [{ "text": "No", "start": 0.05, "kw": false }] }],
   "captionHide": [[1.0, 2.4]],
+  "captionTop": 1440,                       // default caption position (y of the line, px)
+  "captionTops": [{ "start": 0, "end": 4.2, "top": 1300 }],  // per shot: measured so the line sits between chin and
+                                            // jewellery / mic and never covers the face (page start picks the row)
   "inserts": [
     { "type": "stock", "start": 1.9, "end": 3.5, "media": "video", "src": "vineyard.mp4",
       "lines": [{ "text": "extracto de", "at": 1.95, "style": "kicker" }], "logoAt": 3.0 },
+    { "type": "stock", "tone": "light", "start": 5.5, "end": 9.6, "media": "video", "src": "glass_3d.mp4", "zoom": [1.0, 1.04],
+      "lines": [], "overlays": [ { "kicker": "KICKER", "text": "title", "at": 6.8, "top": 300, "out": 8.0 },   // out = fade-out time
+                                 { "kicker": "KICKER 2", "text": "title 2", "at": 8.1, "top": 300 } ] },     // same spot, one after another
+      // run reels-polish/scripts/check_text_clear.py props.json public/ -> no title may sit on a sharp object
     { "type": "molecule", "molecule": "resveratrol", "start": 4.2, "end": 5.9, "bg": "splash.jpg",
       "lines": [{ "text": "resveratrol", "at": 4.4, "style": "hero" }] },
     { "type": "product", "start": 8.2, "end": 10.2, "circle": { "d": 820, "cx": 540, "cy": 800 },
