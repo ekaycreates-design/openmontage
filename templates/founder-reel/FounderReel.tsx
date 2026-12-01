@@ -667,7 +667,7 @@ export const FounderReel: React.FC<FounderReelProps> = (props) => {
               <OffthreadVideo src={staticFile(props.baseVideo)} style={{ width: W, height: H, objectFit: "cover" }} />
             </Sequence>
             {t < props.hook.out + 0.2 && <HookWord hook={props.hook} brand={brand} t={t} />}
-            {t < props.person.until && (
+            {t < props.person.until && frame < props.person.frames && (   /* never hold the last cutout: a frozen layer reads as a lag */
               <Img src={staticFile(`${props.person.prefix}${String(personIdx).padStart(3, "0")}${props.person.ext}`)} style={{ position: "absolute", left: 0, top: 0, width: W, height: H }} />
             )}
             {props.ring && <Ring r={props.ring} t={t} />}
