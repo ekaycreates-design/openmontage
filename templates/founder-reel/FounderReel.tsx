@@ -599,14 +599,14 @@ const StatView: React.FC<{ n: StatNote; brand: Brand; t: number }> = ({ n, brand
   const subK = ramp(t, n.subAt ?? n.countAt[1], (n.subAt ?? n.countAt[1]) + 0.3);
   return (
     <div style={{ position: "absolute", top: n.top, left, right: 80, opacity: v, transform: `translateY(${(1 - v) * 16}px)` }}>
-      {n.kicker && <div style={{ fontFamily: SANS, fontWeight: 500, fontSize: 25, letterSpacing: "0.38em", color: brand.taupe, marginBottom: 6, textShadow: SOFT }}>{n.kicker}</div>}
+      {n.kicker && <div style={{ fontFamily: SANS, fontWeight: 500, fontSize: 29, letterSpacing: "0.34em", color: brand.taupe, marginBottom: 6, textShadow: SOFT }}>{n.kicker}</div>}
       <div style={{ fontFamily: SERIF, fontWeight: 500, fontSize: size, lineHeight: 0.86, color: brand.accent, fontVariantNumeric: "lining-nums tabular-nums", letterSpacing: "-0.02em", textShadow: SOFT }}>
         {Math.round(n.value * c)}<span style={{ fontSize: size * 0.46, marginLeft: 6, verticalAlign: "0.62em", fontStyle: "italic" }}>{n.suffix ?? "%"}</span>
       </div>
       <div style={{ height: 2, width: 420 * line, background: brand.hairline, margin: "18px 0 16px", opacity: 0.9 }} />
       {n.sub && <div style={{ fontFamily: SERIF, fontStyle: "italic", fontWeight: 500, fontSize: 58, lineHeight: 1.08, color: brand.ink, maxWidth: 760, opacity: subK, transform: `translateY(${(1 - subK) * 12}px)`, textShadow: SOFT }}>{n.sub}</div>}
       {n.stars && (
-        <svg width={5 * 54} height={48} viewBox="0 0 120 24" style={{ marginTop: 18, overflow: "visible" }}>
+        <svg width={5 * 78} height={72} viewBox="0 0 120 24" style={{ marginTop: 22, overflow: "visible" }}>
           {[0, 1, 2, 3, 4].map((i) => {
             const k = ramp(t, n.stars!.at + i * (n.stars!.step ?? 0.11), n.stars!.at + i * (n.stars!.step ?? 0.11) + 0.28);
             return (
@@ -627,7 +627,7 @@ const QuoteView: React.FC<{ n: QuoteNote; brand: Brand; t: number }> = ({ n, bra
   return (
     <div style={{ position: "absolute", top: n.top, left: n.left ?? 92, right: 80, opacity: v }}>
       <div style={{ fontFamily: SERIF, fontWeight: 500, fontSize: 300, lineHeight: 0.6, height: 150, color: brand.accent, opacity: 0.9 * q, transform: `translateY(${(1 - q) * 20}px)` }}>&ldquo;</div>
-      {n.kicker && <div style={{ fontFamily: SANS, fontWeight: 500, fontSize: 25, letterSpacing: "0.38em", color: brand.taupe, margin: "0 0 10px 6px", opacity: tx, textShadow: SOFT }}>{n.kicker}</div>}
+      {n.kicker && <div style={{ fontFamily: SANS, fontWeight: 500, fontSize: 29, letterSpacing: "0.34em", color: brand.taupe, margin: "0 0 10px 6px", opacity: tx, textShadow: SOFT }}>{n.kicker}</div>}
       <div style={{ fontFamily: SERIF, fontStyle: "italic", fontWeight: 500, fontSize: n.size ?? 104, lineHeight: 1.0, color: brand.ink, opacity: tx, transform: `translateY(${(1 - tx) * 14}px)`, textShadow: SOFT }}>{n.text}</div>
     </div>
   );
@@ -647,8 +647,8 @@ const CalloutView: React.FC<{ n: CalloutNote; brand: Brand; t: number; z: number
         <circle cx={ex} cy={ey} r={3.5 / z} fill={brand.hairline} />
       </svg>
       <div style={{ position: "absolute", left: lx + 14 / z, top: ly - 70 / z, opacity: lbl, transform: `scale(${1 / z})`, transformOrigin: "0 0" }}>
-        {n.kicker && <div style={{ fontFamily: SANS, fontWeight: 500, fontSize: 24, letterSpacing: "0.36em", color: brand.taupe, textShadow: SOFT }}>{n.kicker}</div>}
-        <div style={{ fontFamily: SERIF, fontStyle: "italic", fontWeight: 500, fontSize: 66, color: brand.ink, whiteSpace: "nowrap", textShadow: SOFT }}>{n.label}</div>
+        {n.kicker && <div style={{ fontFamily: SANS, fontWeight: 500, fontSize: 28, letterSpacing: "0.32em", color: brand.taupe, textShadow: SOFT }}>{n.kicker}</div>}
+        <div style={{ fontFamily: SERIF, fontStyle: "italic", fontWeight: 500, fontSize: 74, color: brand.ink, whiteSpace: "nowrap", textShadow: SOFT }}>{n.label}</div>
       </div>
     </div>
   );
@@ -667,7 +667,7 @@ const CtaView: React.FC<{ n: CtaNote; brand: Brand; t: number }> = ({ n, brand, 
         })}
       </svg>
       <div>
-        {n.kicker && <div style={{ fontFamily: SANS, fontWeight: 500, fontSize: 25, letterSpacing: "0.38em", color: brand.taupe, marginBottom: 4, opacity: ramp(t, n.start + 0.3, n.start + 0.7), textShadow: SOFT }}>{n.kicker}</div>}
+        {n.kicker && <div style={{ fontFamily: SANS, fontWeight: 500, fontSize: 29, letterSpacing: "0.34em", color: brand.taupe, marginBottom: 4, opacity: ramp(t, n.start + 0.3, n.start + 0.7), textShadow: SOFT }}>{n.kicker}</div>}
         <div style={{ fontFamily: SERIF, fontStyle: "italic", fontWeight: 500, fontSize: 104, lineHeight: 1, color: brand.ink, opacity: ramp(t, n.start + 0.2, n.start + 0.6), textShadow: SOFT }}>{n.text}</div>
       </div>
     </div>
