@@ -97,6 +97,16 @@ type MoleculeInsert = {
 type TextureInsert = { type: "texture"; start: number; end: number; lines: Line[] };
 type Insert = ProductInsert | StockInsert | MoleculeInsert | TextureInsert;
 
+/** Elegant 2D notes drawn straight onto the footage (no cards): a counting stat with rating stars, a quote,
+ *  a hairline callout anchored to something in the frame (moves with the camera), a comment CTA. */
+type StatNote = { type: "stat"; start: number; end: number; value: number; suffix?: string; countAt: [number, number];
+  kicker?: string; sub?: string; subAt?: number; stars?: { at: number; step?: number }; top: number; left?: number; size?: number };
+type QuoteNote = { type: "quote"; start: number; end: number; kicker?: string; text: string; top: number; left?: number; size?: number };
+type CalloutNote = { type: "callout"; start: number; end: number; label: string; kicker?: string;
+  anchor: { x: number; y: number; r: number }; labelAt: { x: number; y: number } };
+type CtaNote = { type: "cta"; start: number; end: number; kicker?: string; text: string; top: number; left?: number };
+type Note = StatNote | QuoteNote | CalloutNote | CtaNote;
+
 export interface FounderReelProps {
   [key: string]: unknown;
   fps: number;
@@ -122,6 +132,7 @@ export interface FounderReelProps {
   captionTops?: { start: number; end: number; top: number }[];
   ring?: { start: number; end: number; cx: number; cy: number; rx: number; ry: number; rot: number };
   inserts: Insert[];
+  notes?: Note[];
   archWipe: { start: number; dur: number };
   endCard: { start: number; logo?: string; wordmark?: string; episode: string; question: string; outline?: boolean };
 }
@@ -574,6 +585,95 @@ const TextureCard: React.FC<{ ins: TextureInsert; brand: Brand; t: number }> = (
 };
 
 // ------------------------------------------------------------ light leak ----
+// ---------------------------------------------------------- 2D notes ----
+const STAR = "M12 2.6l2.85 5.95 6.55.75-4.85 4.5 1.3 6.5L12 17.1l-5.85 3.2 1.3-6.5L2.6 9.3l6.55-.75z";
+const noteVis = (n: { start: number; end: number }, t: number) =>
+  ramp(t, n.start, n.start + 0.32) * (1 - ramp(t, n.end - 0.3, n.end, easeIn));
+const SOFT = "0 2px 18px rgba(250,247,242,0.55)";
+
+const StatView: React.FC<{ n: StatNote; brand: Brand; t: number }> = ({ n, brand, t }) => {
+  const v = noteVis(n, t); if (v <= 0) return null;
+  const c = ramp(t, n.countAt[0], n.countAt[1], easeInOut);
+  const size = n.size ?? 300; const left = n.left ?? 92;
+  const line = ramp(t, n.countAt[0] + 0.1, n.countAt[1] + 0.2);
+  const subK = ramp(t, n.subAt ?? n.countAt[1], (n.subAt ?? n.countAt[1]) + 0.3);
+  return (
+    <div style={{ position: "absolute", top: n.top, left, right: 80, opacity: v, transform: `translateY(${(1 - v) * 16}px)` }}>
+      {n.kicker && <div style={{ fontFamily: SANS, fontWeight: 500, fontSize: 25, letterSpacing: "0.38em", color: brand.taupe, marginBottom: 6, textShadow: SOFT }}>{n.kicker}</div>}
+      <div style={{ fontFamily: SERIF, fontWeight: 500, fontSize: size, lineHeight: 0.86, color: brand.accent, fontVariantNumeric: "lining-nums tabular-nums", letterSpacing: "-0.02em", textShadow: SOFT }}>
+        {Math.round(n.value * c)}<span style={{ fontSize: size * 0.46, marginLeft: 6, verticalAlign: "0.62em", fontStyle: "italic" }}>{n.suffix ?? "%"}</span>
+      </div>
+      <div style={{ height: 2, width: 420 * line, background: brand.hairline, margin: "18px 0 16px", opacity: 0.9 }} />
+      {n.sub && <div style={{ fontFamily: SERIF, fontStyle: "italic", fontWeight: 500, fontSize: 58, lineHeight: 1.08, color: brand.ink, maxWidth: 760, opacity: subK, transform: `translateY(${(1 - subK) * 12}px)`, textShadow: SOFT }}>{n.sub}</div>}
+      {n.stars && (
+        <svg width={5 * 54} height={48} viewBox="0 0 120 24" style={{ marginTop: 18, overflow: "visible" }}>
+          {[0, 1, 2, 3, 4].map((i) => {
+            const k = ramp(t, n.stars!.at + i * (n.stars!.step ?? 0.11), n.stars!.at + i * (n.stars!.step ?? 0.11) + 0.28);
+            return (
+              <g key={i} transform={`translate(${i * 24} 0)`}>
+                <path d={STAR} fill={brand.accent} fillOpacity={k} stroke={brand.accent} strokeWidth={1.1} strokeLinejoin="round" opacity={0.35 + 0.65 * Math.max(k, ramp(t, n.start, n.start + 0.4))} />
+              </g>
+            );
+          })}
+        </svg>
+      )}
+    </div>
+  );
+};
+
+const QuoteView: React.FC<{ n: QuoteNote; brand: Brand; t: number }> = ({ n, brand, t }) => {
+  const v = noteVis(n, t); if (v <= 0) return null;
+  const q = ramp(t, n.start, n.start + 0.5); const tx = ramp(t, n.start + 0.15, n.start + 0.6);
+  return (
+    <div style={{ position: "absolute", top: n.top, left: n.left ?? 92, right: 80, opacity: v }}>
+      <div style={{ fontFamily: SERIF, fontWeight: 500, fontSize: 300, lineHeight: 0.6, height: 150, color: brand.accent, opacity: 0.9 * q, transform: `translateY(${(1 - q) * 20}px)` }}>&ldquo;</div>
+      {n.kicker && <div style={{ fontFamily: SANS, fontWeight: 500, fontSize: 25, letterSpacing: "0.38em", color: brand.taupe, margin: "0 0 10px 6px", opacity: tx, textShadow: SOFT }}>{n.kicker}</div>}
+      <div style={{ fontFamily: SERIF, fontStyle: "italic", fontWeight: 500, fontSize: n.size ?? 104, lineHeight: 1.0, color: brand.ink, opacity: tx, transform: `translateY(${(1 - tx) * 14}px)`, textShadow: SOFT }}>{n.text}</div>
+    </div>
+  );
+};
+
+// drawn INSIDE the camera layer, so the anchor stays on the object while the camera moves
+const CalloutView: React.FC<{ n: CalloutNote; brand: Brand; t: number; z: number }> = ({ n, brand, t, z }) => {
+  const v = noteVis(n, t); if (v <= 0) return null;
+  const d = ramp(t, n.start, n.start + 0.55, easeInOut); const lbl = ramp(t, n.start + 0.35, n.start + 0.75);
+  const { x, y, r } = n.anchor; const lx = n.labelAt.x, ly = n.labelAt.y;
+  const ex = x + (lx - x) * d, ey = y - r + (ly - (y - r)) * d; const sw = 2 / z;
+  return (
+    <div style={{ position: "absolute", left: 0, top: 0, width: W, height: H, opacity: v }}>
+      <svg width={W} height={H} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}>
+        <ellipse cx={x} cy={y} rx={r * 1.15} ry={r * 0.62} fill="none" stroke={brand.hairline} strokeWidth={sw} strokeDasharray={`${2 * Math.PI * r * 0.9 * d} 9999`} />
+        <line x1={x} y1={y - r * 0.62} x2={ex} y2={ey} stroke={brand.hairline} strokeWidth={sw} />
+        <circle cx={ex} cy={ey} r={3.5 / z} fill={brand.hairline} />
+      </svg>
+      <div style={{ position: "absolute", left: lx + 14 / z, top: ly - 70 / z, opacity: lbl, transform: `scale(${1 / z})`, transformOrigin: "0 0" }}>
+        {n.kicker && <div style={{ fontFamily: SANS, fontWeight: 500, fontSize: 24, letterSpacing: "0.36em", color: brand.taupe, textShadow: SOFT }}>{n.kicker}</div>}
+        <div style={{ fontFamily: SERIF, fontStyle: "italic", fontWeight: 500, fontSize: 66, color: brand.ink, whiteSpace: "nowrap", textShadow: SOFT }}>{n.label}</div>
+      </div>
+    </div>
+  );
+};
+
+const CtaView: React.FC<{ n: CtaNote; brand: Brand; t: number }> = ({ n, brand, t }) => {
+  const v = noteVis(n, t); if (v <= 0) return null;
+  const draw = ramp(t, n.start, n.start + 0.6, easeInOut);
+  return (
+    <div style={{ position: "absolute", top: n.top, left: n.left ?? 92, right: 80, opacity: v, display: "flex", alignItems: "center", gap: 34 }}>
+      <svg width={150} height={130} viewBox="0 0 150 130" style={{ overflow: "visible", flex: "none" }}>
+        <path d="M18 14 H132 a12 12 0 0 1 12 12 V82 a12 12 0 0 1 -12 12 H64 L36 118 V94 H18 a12 12 0 0 1 -12 -12 V26 a12 12 0 0 1 12 -12 Z" fill="none" stroke={brand.accent} strokeWidth={3} strokeLinejoin="round" pathLength={1} strokeDasharray={`${draw} 1`} />
+        {[0, 1, 2].map((i) => {
+          const ph = (t * 1.6 - i * 0.18) % 1; const a = 0.35 + 0.65 * Math.max(0, Math.sin(Math.PI * Math.max(0, ph)));
+          return <circle key={i} cx={52 + i * 23} cy={54} r={6} fill={brand.accent} opacity={draw >= 1 ? a : 0} />;
+        })}
+      </svg>
+      <div>
+        {n.kicker && <div style={{ fontFamily: SANS, fontWeight: 500, fontSize: 25, letterSpacing: "0.38em", color: brand.taupe, marginBottom: 4, opacity: ramp(t, n.start + 0.3, n.start + 0.7), textShadow: SOFT }}>{n.kicker}</div>}
+        <div style={{ fontFamily: SERIF, fontStyle: "italic", fontWeight: 500, fontSize: 104, lineHeight: 1, color: brand.ink, opacity: ramp(t, n.start + 0.2, n.start + 0.6), textShadow: SOFT }}>{n.text}</div>
+      </div>
+    </div>
+  );
+};
+
 const LightLeak: React.FC<{ at: number; dur: number; seed: number; t: number }> = ({ at, dur, seed, t }) => {
   const p = (t - (at - dur / 2)) / dur;
   if (p < 0 || p > 1) return null;
@@ -671,6 +771,7 @@ export const FounderReel: React.FC<FounderReelProps> = (props) => {
               <Img src={staticFile(`${props.person.prefix}${String(personIdx).padStart(3, "0")}${props.person.ext}`)} style={{ position: "absolute", left: 0, top: 0, width: W, height: H }} />
             )}
             {props.ring && <Ring r={props.ring} t={t} />}
+            {(props.notes ?? []).filter((n): n is CalloutNote => n.type === "callout").map((n, i) => <CalloutView key={`c${i}`} n={n} brand={brand} t={t} z={cam.z} />)}
           </div>
         </AbsoluteFill>
         <Daylight />
@@ -678,6 +779,11 @@ export const FounderReel: React.FC<FounderReelProps> = (props) => {
 
       <Kicker text={props.hook.kicker} t={t} tin={0.1} tout={props.hook.out + 0.1} top={props.hook.kickerTop ?? 232} color={brand.taupe} />
       {props.nameTitle && <NameTitle n={props.nameTitle} brand={brand} t={t} />}
+      {(props.notes ?? []).map((n, i) =>
+        n.type === "stat" ? <StatView key={`n${i}`} n={n} brand={brand} t={t} />
+        : n.type === "quote" ? <QuoteView key={`n${i}`} n={n} brand={brand} t={t} />
+        : n.type === "cta" ? <CtaView key={`n${i}`} n={n} brand={brand} t={t} /> : null,
+      )}
       <Captions pages={props.captions} hide={props.captionHide} brand={brand} t={t} top={props.captionTop} tops={props.captionTops} />
 
       {active.map((ins, i) =>
