@@ -115,6 +115,10 @@ export interface FounderReelProps {
   baseVideo: string;
   baseEndSeconds: number;
   face: { fx: number; fy: number };
+  /** per-frame face centre on the base video (0..1); the camera follows it, so the head stays put across jump cuts */
+  faceTrack?: { fx: number[]; fy: number[] };
+  /** camera keyframes; framing changes glide between keys instead of jumping on a cut (overrides shots for the camera) */
+  camKeys?: { t: number; z: number; sx: number; sy: number }[];
   shots: Shot[];
   transitions: { start: number; end: number }[];
   leaks: { at: number; dur: number; seed: number }[];
@@ -148,6 +152,19 @@ const ramp = (t: number, a: number, b: number, ease = easeOut) =>
 const shotAt = (shots: Shot[], t: number): Shot =>
   shots.find((s) => t >= s.start && t < s.end) ?? shots[shots.length - 1];
 
+const camKeyed = (keys: { t: number; z: number; sx: number; sy: number }[], t: number) => {
+  if (t <= keys[0].t) return keys[0];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i], b = keys[i + 1];
+    if (t < b.t) { const p = easeInOut((t - a.t) / Math.max(1e-6, b.t - a.t)); return { z: a.z + (b.z - a.z) * p, sx: a.sx + (b.sx - a.sx) * p, sy: a.sy + (b.sy - a.sy) * p, t }; }
+  }
+  return keys[keys.length - 1];
+};
+const placeCam = (z: number, sx: number, sy: number, face: { fx: number; fy: number }) => {
+  let x = sx * W - face.fx * W * z; let y = sy * H - face.fy * H * z;
+  x = Math.min(0, Math.max(W - W * z, x)); y = Math.min(0, Math.max(H - H * z, y));
+  return { x, y, z };
+};
 // Camera: scale by z, place the face at (sx, sy) of the screen, never show an edge.
 const camera = (shot: Shot, t: number, face: { fx: number; fy: number }) => {
   const p = interpolate(t, [shot.start, shot.end], [0, 1], { ...clamp01, easing: Easing.inOut(Easing.sin) });
@@ -749,7 +766,9 @@ export const FounderReel: React.FC<FounderReelProps> = (props) => {
   const t = frame / fps;
   const { brand } = props;
   const shot = shotAt(props.shots, t);
-  const cam = camera(shot, t, props.face);
+  const faceNow = props.faceTrack ? { fx: props.faceTrack.fx[Math.min(frame, props.faceTrack.fx.length - 1)], fy: props.faceTrack.fy[Math.min(frame, props.faceTrack.fy.length - 1)] } : props.face;
+  const ck = props.camKeys && props.camKeys.length ? camKeyed(props.camKeys, t) : null;
+  const cam = ck ? placeCam(ck.z, ck.sx, ck.sy, faceNow) : camera(shot, t, faceNow);
   const baseFrames = Math.round(props.baseEndSeconds * fps);
   const personIdx = Math.min(props.person.frames - 1, frame);
   const tr = (props.transitions ?? []).reduce((acc, x) => {
